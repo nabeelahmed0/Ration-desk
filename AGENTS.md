@@ -26,7 +26,7 @@ A web app for a welfare desk in Karachi that gives free monthly ration to famili
 
 ## 4. How we work
 <!-- The order AI must follow. Example: read the spec first, one task at a time, stop after each task. -->
-- Write here
+- Work only on the task I name. Before writing code, list the files you will touch and the tests you will add, then wait for my OK.
 - Before any task, read this file and the feature's spec.md, plan.md and tasks.md. 
 - Order for every feature: spec, plan and tasks, tests (red), code (green).
 - Do one task at a time. After it, stop and tell me how to check it.
@@ -64,11 +64,20 @@ A web app for a welfare desk in Karachi that gives free monthly ration to famili
 
 ## 8. Safety and data
 <!-- Example: made-up data only. Never show a full CNIC. Ask before installing a package or deleting a file. -->
-- Write here
+- Use made-up names, CNICs and phone numbers only. The repository is public.
+- Never show a full CNIC on screen. Always show it masked.
+- Never put secrets or real passwords in code, specs or GitHub. Use .env.local and Vercel Environment Variables.
+- Ask before deleting a file, changing package.json or doing anything risky.
+- Never change function names, inputs or outputs in lib/ration-desk.ts without asking.
 
 ## 9. A task is done when
 <!-- Your checklist. Example: tests pass, build passes, tasks.md ticked. -->
-- Write here
+- The code does exactly what the task and its rules say, nothing extra.
+- The tests named in "Done when" pass, and no old test turned red
+- npm test and npm run build both pass.
+- The task is ticked [x] in tasks.md.
+- The spec, plan, tasks and code still agree
+- The change is committed.
 
 ## 10. Function names (do not change)
 The lead's tests use these. They are written in `lib/ration-desk.ts`.
