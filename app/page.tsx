@@ -2,8 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { AREAS, createRationDesk, maskCnic } from "@/lib/ration-desk";
-import type { Family, RationDesk, Status } from "@/lib/ration-desk";
+import {
+  AREAS,
+  ITEMS,
+  PACKAGES,
+  UNITS,
+  createRationDesk,
+  maskCnic,
+} from "@/lib/ration-desk";
+import type { Family, Item, RationDesk, Status } from "@/lib/ration-desk";
 
 const STORAGE_KEY = "ration-desk"; // R7: the page keeps the desk's data in the browser
 
@@ -17,6 +24,12 @@ const EMPTY_FORM = {
 };
 
 type FormFields = typeof EMPTY_FORM;
+
+const EMPTY_STOCK_FORM = { item: "", quantity: "" };
+
+function itemLabel(item: string): string {
+  return item.charAt(0).toUpperCase() + item.slice(1);
+}
 
 function statusWords(status: Status): string {
   if (status === "eligible") return "eligible";
@@ -37,8 +50,12 @@ export default function Home() {
   const [cnicToFind, setCnicToFind] = useState("");
   const [found, setFound] = useState<Family | null>(null);
   const [searched, setSearched] = useState(false);
+  const [stockTable, setStockTable] = useState<Record<Item, number> | null>(null);
+  const [lowItems, setLowItems] = useState<Item[]>([]);
+  const [stockForm, setStockForm] = useState(EMPTY_STOCK_FORM);
+  const [stockMessage, setStockMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // R7: start from the saved families, or from an empty desk on the first visit.
+  // R7, R15: start from the saved families and stock, or from an empty desk.
   useEffect(() => {
     let saved: unknown = undefined;
     try {
@@ -47,7 +64,10 @@ export default function Home() {
     } catch {
       saved = undefined;
     }
-    desk.current = createRationDesk(saved);
+    const current = createRationDesk(saved);
+    desk.current = current;
+    setStockTable(current.getStock());
+    setLowItems(current.getLowStockItems());
     setReady(true);
   }, []);
 
@@ -55,9 +75,20 @@ export default function Home() {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current.getData()));
   }
 
+  function refreshStock(current: RationDesk) {
+    setStockTable(current.getStock());
+    setLowItems(current.getLowStockItems());
+  }
+
   function change(field: keyof FormFields) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setForm({ ...form, [field]: event.target.value });
+    };
+  }
+
+  function changeStock(field: keyof typeof EMPTY_STOCK_FORM) {
+    return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+      setStockForm({ ...stockForm, [field]: event.target.value });
     };
   }
 
@@ -87,6 +118,28 @@ export default function Home() {
       text: `Family saved. CNIC ${maskCnic(form.cnic.trim())} is ${statusWords(result.status)}.`, // R9
     });
     setForm(EMPTY_FORM);
+  }
+
+  // R12: one item at a time; a refused amount changes nothing (R15).
+  function onAddStock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = desk.current;
+    if (!current) return;
+
+    const result = current.addStock(stockForm.item, toNumber(stockForm.quantity));
+
+    if (!result.ok) {
+      setStockMessage({ ok: false, text: result.error });
+      return;
+    }
+
+    save(current);
+    refreshStock(current);
+    setStockMessage({
+      ok: true,
+      text: `Stock added for ${itemLabel(stockForm.item)}.`,
+    });
+    setStockForm(EMPTY_STOCK_FORM);
   }
 
   // R9: the lookup shows the masked CNIC, never the full one.
@@ -154,6 +207,100 @@ export default function Home() {
         {message && (
           <p className={message.ok ? "message-ok" : "message-error"}>{message.text}</p>
         )}
+      </section>
+
+      <section>
+        <h2>Stock</h2>
+        {lowItems.length > 0 && (
+          <p className="message-warning">
+            Running low: {lowItems.map(itemLabel).join(", ")}. Order more soon. {/* R14 */}
+          </p>
+        )}
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Amount</th>
+              <th>Unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ITEMS.map((item) => (
+              <tr key={item} className={lowItems.includes(item) ? "low" : undefined}>
+                <td>{itemLabel(item)}</td>
+                <td>{stockTable ? stockTable[item] : 0}</td>
+                <td>{UNITS[item]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h3>Add stock</h3>
+        <form onSubmit={onAddStock}>
+          <label>
+            Item
+            <select name="item" value={stockForm.item} onChange={changeStock("item")}>
+              <option value="">Choose an item</option>
+              {ITEMS.map((item) => (
+                <option key={item} value={item}>
+                  {itemLabel(item)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Quantity
+            <input
+              name="quantity"
+              inputMode="numeric"
+              value={stockForm.quantity}
+              onChange={changeStock("quantity")}
+            />
+          </label>
+          <button type="submit" disabled={!ready}>
+            Add stock
+          </button>
+        </form>
+        {stockMessage && (
+          <p className={stockMessage.ok ? "message-ok" : "message-error"}>
+            {stockMessage.text}
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2>Packages the families get</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Package</th>
+              <th>Family size</th>
+              {ITEMS.map((item) => (
+                <th key={item}>{itemLabel(item)}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Small</td>
+              <td>1 to 4 members</td>
+              {ITEMS.map((item) => (
+                <td key={item}>
+                  {PACKAGES.small[item]} {UNITS[item]}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td>Large</td>
+              <td>5 or more members</td>
+              {ITEMS.map((item) => (
+                <td key={item}>
+                  {PACKAGES.large[item]} {UNITS[item]}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
       </section>
 
       <section>

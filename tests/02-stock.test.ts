@@ -1,24 +1,12 @@
 import { describe, expect, it } from "vitest";
-import * as deskModule from "@/lib/ration-desk";
+import { ITEMS, PACKAGES, UNITS, createRationDesk, getPackage } from "@/lib/ration-desk";
 import type { Item, RationDesk } from "@/lib/ration-desk";
 
 // Every test is named with the acceptance criterion it checks
 // (specs/02-stock/spec.md), so a failing test points straight at the rule.
 //
-// UNITS, PACKAGES and getPackage are planned in tasks 5 to 7 and are not in the
-// desk yet. They are declared here so this file still type-checks while red;
-// at run time they are undefined and every test that needs them fails.
 // R11-d (the form's quantity box and Add stock button) cannot be tested here:
 // the desk has no form, so it stays for the screen check.
-const { ITEMS, createRationDesk, UNITS, PACKAGES, getPackage } =
-  deskModule as typeof deskModule & {
-    UNITS: Record<Item, string>;
-    PACKAGES: Record<"small" | "large", Record<Item, number>>;
-    getPackage: (members: number) => {
-      name: "small" | "large";
-      items: Record<Item, number>;
-    };
-  };
 
 const QUANTITY_MESSAGE = "Quantity must be a whole number above 0";
 const ITEM_MESSAGE = "Choose one of the five items";

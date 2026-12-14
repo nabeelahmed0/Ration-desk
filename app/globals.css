@@ -60,6 +60,41 @@ button:disabled {
   font-weight: 600;
 }
 
+.message-warning {
+  color: #b54708;
+  background: #fffaeb;
+  border: 1px solid #fedf89;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+
+table {
+  border-collapse: collapse;
+  margin: 12px 0 20px;
+  min-width: 320px;
+}
+
+th,
+td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+th {
+  background: #f1f5f9;
+}
+
+tr.low td {
+  background: #fffaeb;
+  font-weight: 600;
+}
+
+h3 {
+  margin-bottom: 4px;
+}
+
 dl {
   display: grid;
   grid-template-columns: max-content 1fr;
