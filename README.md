@@ -5,10 +5,10 @@
 **Live app:** (your Vercel link)
 
 ## What it does
-Write 2 or 3 lines.
+Ration Desk is a web application designed to manage ration distribution for families. It helps manage family records, stock, distribution days, and monthly reports.
 
 ## Features
-- [ ] Feature 1: Families
+- [x] Feature 1: Families
 - [ ] Feature 2: Stock
 - [ ] Feature 3: Distribution day
 - [ ] Feature 4: Monthly report
