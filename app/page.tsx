@@ -9,8 +9,9 @@ import {
   UNITS,
   createRationDesk,
   maskCnic,
+  reportToCsv,
 } from "@/lib/ration-desk";
-import type { Family, Item, RationDesk, Status } from "@/lib/ration-desk";
+import type { Family, Item, MonthlyReport, RationDesk, Status } from "@/lib/ration-desk";
 
 const STORAGE_KEY = "ration-desk"; // R7: the page keeps the desk's data in the browser
 
@@ -23,9 +24,19 @@ const EMPTY_FORM = {
   income: "",
 };
 
+type FormFields = typeof EMPTY_FORM;
+
 const EMPTY_STOCK_FORM = { item: "", quantity: "" };
 
-type FormFields = typeof EMPTY_FORM;
+const EMPTY_RATION_FORM = { cnic: "", date: "" };
+
+/** R18, R21: the date box starts on today, using the local calendar day. */
+function today(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 function itemLabel(item: string): string {
   return item.charAt(0).toUpperCase() + item.slice(1);
@@ -37,7 +48,7 @@ function statusWords(status: Status): string {
   return "not eligible";
 }
 
-/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6, R12). */
+/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6). */
 function toNumber(value: string): number {
   return value.trim() === "" ? Number.NaN : Number(value);
 }
@@ -54,6 +65,15 @@ export default function Home() {
   const [lowItems, setLowItems] = useState<Item[]>([]);
   const [stockForm, setStockForm] = useState(EMPTY_STOCK_FORM);
   const [stockMessage, setStockMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rationForm, setRationForm] = useState(EMPTY_RATION_FORM);
+  const [rationMessage, setRationMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rationResult, setRationResult] = useState<{
+    slip: string;
+    package: Record<Item, number>;
+  } | null>(null);
+  const [reportMonth, setReportMonth] = useState("");
+  const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [reportFamilies, setReportFamilies] = useState<Family[]>([]);
 
   // R7, R15: start from the saved families and stock, or from an empty desk.
   useEffect(() => {
@@ -68,6 +88,10 @@ export default function Home() {
     desk.current = current;
     setStockTable(current.getStock());
     setLowItems(current.getLowStockItems());
+    setRationForm({ cnic: "", date: today() });
+    const month = today().slice(0, 7); // R22: the report starts on this month
+    setReportMonth(month);
+    showReport(current, month);
     setReady(true);
   }, []);
 
@@ -80,6 +104,17 @@ export default function Home() {
     setLowItems(current.getLowStockItems());
   }
 
+  // R22 to R25: the desk works out the numbers; the page only shows them.
+  function showReport(current: RationDesk, month: string) {
+    const next = current.getMonthlyReport(month);
+    setReport(next);
+    setReportFamilies(
+      next.notServed
+        .map((cnic) => current.getFamily(cnic))
+        .filter((family): family is Family => Boolean(family)),
+    );
+  }
+
   function change(field: keyof FormFields) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setForm({ ...form, [field]: event.target.value });
@@ -89,6 +124,12 @@ export default function Home() {
   function changeStock(field: keyof typeof EMPTY_STOCK_FORM) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setStockForm({ ...stockForm, [field]: event.target.value });
+    };
+  }
+
+  function changeRation(field: keyof typeof EMPTY_RATION_FORM) {
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      setRationForm({ ...rationForm, [field]: event.target.value });
     };
   }
 
@@ -149,6 +190,48 @@ export default function Home() {
     if (!current) return;
     setFound(current.getFamily(cnicToFind) ?? null);
     setSearched(true);
+  }
+
+  // R16 to R21: the desk decides; the page only shows the slip or the refusal.
+  function onDistribute(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = desk.current;
+    if (!current) return;
+
+    const result = current.distribute(rationForm.cnic, rationForm.date);
+
+    if (!result.ok) {
+      setRationResult(null);
+      setRationMessage({ ok: false, text: result.error });
+      return;
+    }
+
+    save(current);
+    refreshStock(current); // R20: the stock table drops straight away
+    if (report) showReport(current, reportMonth); // keep a shown report true
+    setRationResult({ slip: result.slip, package: result.package });
+    setRationMessage({ ok: true, text: "Ration given." });
+    setRationForm({ cnic: "", date: rationForm.date });
+  }
+
+  // R22 to R25: show the report for the chosen month.
+  function onShowReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = desk.current;
+    if (!current || reportMonth === "") return;
+    showReport(current, reportMonth);
+  }
+
+  // R26: the desk builds the file text; the page only starts the download.
+  function onDownload() {
+    if (!report) return;
+    const { name, text } = reportToCsv(reportMonth, report, reportFamilies);
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   return (
@@ -304,6 +387,58 @@ export default function Home() {
       </section>
 
       <section>
+        <h2>Give ration</h2>
+        <form onSubmit={onDistribute}>
+          <label>
+            CNIC
+            <input name="cnic" value={rationForm.cnic} onChange={changeRation("cnic")} />
+          </label>
+          <label>
+            Date
+            <input
+              type="date"
+              name="date"
+              value={rationForm.date}
+              onChange={changeRation("date")}
+            />
+          </label>
+          <button type="submit" disabled={!ready}>
+            Give ration
+          </button>
+        </form>
+        {rationMessage && (
+          <p className={rationMessage.ok ? "message-ok" : "message-error"}>
+            {rationMessage.text}
+          </p>
+        )}
+        {rationResult && (
+          <div className="ration-slip">
+            <p>
+              Slip number <strong>{rationResult.slip}</strong> {/* R21 */}
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Given</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ITEMS.map((item) => (
+                  <tr key={item}>
+                    <td>{itemLabel(item)}</td>
+                    <td>
+                      {rationResult.package[item]} {UNITS[item]}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section>
         <h2>Look up a family</h2>
         <form onSubmit={onFind}>
           <label>
@@ -332,6 +467,99 @@ export default function Home() {
             <dt>Status</dt>
             <dd>{statusWords(found.status)}</dd>
           </dl>
+        )}
+      </section>
+
+      <section>
+        <h2>Monthly report</h2>
+        <form onSubmit={onShowReport}>
+          <label>
+            Month
+            <input
+              type="month"
+              name="month"
+              value={reportMonth}
+              onChange={(event) => setReportMonth(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={!ready}>
+            Show report
+          </button>
+        </form>
+
+        {report && (
+          <>
+            <p>
+              Month <strong>{reportMonth}</strong>: <strong>{report.familiesServed}</strong>{" "}
+              families served. {/* R22 */}
+            </p>
+
+            <h3>Families by area</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>Families served</th>
+                </tr>
+              </thead>
+              <tbody>
+                {AREAS.map((area) => (
+                  <tr key={area}>
+                    <td>{area}</td>
+                    <td>{report.byArea[area]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <h3>Stock used</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Amount</th>
+                  <th>Unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ITEMS.map((item) => (
+                  <tr key={item}>
+                    <td>{itemLabel(item)}</td>
+                    <td>{report.stockUsed[item]}</td>
+                    <td>{UNITS[item]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <h3>Families not served</h3>
+            {reportFamilies.length === 0 ? (
+              <p>None</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>CNIC</th>
+                    <th>Area</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reportFamilies.map((family) => (
+                    <tr key={family.cnic}>
+                      <td>{family.name}</td>
+                      <td>{maskCnic(family.cnic)}</td>
+                      <td>{family.area}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            <button type="button" onClick={onDownload}>
+              Download CSV
+            </button>
+          </>
         )}
       </section>
     </main>

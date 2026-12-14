@@ -71,16 +71,16 @@ export const PACKAGES: Record<"small" | "large", Record<Item, number>> = {
   large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
 };
 
-/** R14: an item is low when it is at or below the Large package amount. */
-const LOW_LEVEL: Record<Item, number> = PACKAGES.large;
-
 export type PackageName = "small" | "large";
 
-/** R13: the package a family of this size gets, with a copy of its amounts. */
+/** R13: 1 to 4 members get Small; 5 or more get Large. */
 export function getPackage(members: number): { name: PackageName; items: Record<Item, number> } {
   const name: PackageName = members >= 5 ? "large" : "small";
   return { name, items: { ...PACKAGES[name] } };
 }
+
+/** R14: an item is low when it is at or below the Large package amount. */
+const LOW_LEVEL: Record<Item, number> = PACKAGES.large;
 
 /** R11: only the five items exist. */
 function isItem(value: string): value is Item {
@@ -92,7 +92,7 @@ function emptyStock(): Record<Item, number> {
   return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
 }
 
-/** R15: the desk continues from the stock the page saved, or starts at 0. */
+/** R15: continue from the stock the page saved, or start at 0. */
 function readStock(saved: DeskData): Record<Item, number> {
   const stock = emptyStock();
   if (saved === null || typeof saved !== "object") return stock;
@@ -109,9 +109,33 @@ function readStock(saved: DeskData): Record<Item, number> {
   return stock;
 }
 
+/** One ration given to one family. It is what makes R18 and R21 possible. */
+export type Ration = {
+  cnic: string;
+  date: string; // like "2026-12-14"
+  slip: string; // like "RD-2026-12-0001"
+  package: Record<Item, number>;
+};
+
 /** Removes the spaces at the start and end of what the volunteer typed. */
 function text(value: string): string {
   return value.trim();
+}
+
+/** R18, R21: the month is the YYYY-MM part of the ration date. */
+function monthOf(date: string): string {
+  return text(date).slice(0, 7);
+}
+
+/** R18: only a ration in the same calendar month blocks a new one. */
+function hasRationInMonth(rations: Ration[], cnic: string, month: string): boolean {
+  return rations.some((ration) => ration.cnic === cnic && monthOf(ration.date) === month);
+}
+
+/** R21: RD-YYYY-MM-0001, counting the rations already given in that month. */
+function makeSlip(rations: Ration[], month: string): string {
+  const used = rations.filter((ration) => monthOf(ration.date) === month).length;
+  return `RD-${month}-${String(used + 1).padStart(4, "0")}`;
 }
 
 /** R3: spaces and dashes are removed from the phone before it is checked. */
@@ -133,10 +157,60 @@ function readFamilies(saved: DeskData): Family[] {
   return [];
 }
 
+/** R18, R21: continue from the rations the page saved, or start with none. */
+function readRations(saved: DeskData): Ration[] {
+  if (saved !== null && typeof saved === "object") {
+    const rations = (saved as { rations?: unknown }).rations;
+    if (Array.isArray(rations)) return [...(rations as Ration[])];
+  }
+  return [];
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   const [start, middle, end] = cnic.split("-"); // R9
   return `${start}-${"*".repeat(middle.length)}-${end}`;
+}
+
+/** R26: a comma or a double quote would break the row, so wrap and double it. */
+function csvCell(value: string): string {
+  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+/**
+ * R26: the four-section CSV for one month.
+ * `families` holds the not-served families in the same order as report.notServed.
+ * It returns both parts of the file: the name and the text.
+ */
+export function reportToCsv(
+  month: string,
+  report: MonthlyReport,
+  families: Family[],
+): { name: string; text: string } {
+  const lines: string[] = [
+    "Summary",
+    `Month,${month}`,
+    `Families served,${report.familiesServed}`,
+    "Families by area",
+    ...AREAS.map((area) => `${csvCell(area)},${report.byArea[area]}`),
+    "Stock used",
+    ...ITEMS.map((item) => {
+      const label = item.charAt(0).toUpperCase() + item.slice(1);
+      return `${label},${report.stockUsed[item]},${UNITS[item]}`;
+    }),
+    "Families not served",
+  ];
+
+  if (families.length === 0) {
+    lines.push("None");
+  } else {
+    for (const family of families) {
+      lines.push(`${csvCell(family.name)},${maskCnic(family.cnic)},${csvCell(family.area)}`);
+    }
+  }
+
+  return { name: `report-${month}.csv`, text: lines.join("\n") + "\n" };
 }
 
 /** R8: income per person decides the status; the exact value is compared, never rounded. */
@@ -154,11 +228,7 @@ function statusFor(members: number, income: number): Status {
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families = readFamilies(saved);
   const stock = readStock(saved);
-
-  /** Features 2 to 4 are built in later specs. */
-  function notBuilt(): never {
-    throw new Error("Not built yet");
-  }
+  const rations = readRations(saved);
 
   return {
     registerFamily(input) {
@@ -215,7 +285,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData() {
-      return { families: [...families], stock: { ...stock } };
+      return { families: [...families], stock: { ...stock }, rations: [...rations] }; // R18, R21
     },
 
     addStock(item, quantity) {
@@ -236,8 +306,77 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getLowStockItems() {
       return ITEMS.filter((item) => stock[item] <= LOW_LEVEL[item]); // R14
     },
+    // The checks run in the plan's fixed order: R17, R16, R18, R19.
+    // Only when all of them pass does the stock go down (R20) and a slip exist (R21).
+    distribute(cnic, date) {
+      const wanted = text(cnic);
+      const family = families.find((f) => f.cnic === wanted); // R17
+      if (!family) {
+        return { ok: false, error: "No family found with that CNIC" };
+      }
 
-    distribute: notBuilt, // R16: feature 3
-    getMonthlyReport: notBuilt, // R22: feature 4
+      if (family.status === "review") { // R16
+        return { ok: false, error: "This family must be checked by a supervisor" };
+      }
+      if (family.status !== "eligible") {
+        return { ok: false, error: "This family is not eligible for ration" };
+      }
+
+      const rationDate = text(date);
+      const month = monthOf(rationDate);
+      if (hasRationInMonth(rations, family.cnic, month)) { // R18
+        return { ok: false, error: "This family already got ration this month" };
+      }
+
+      const { items } = getPackage(family.members); // R19
+      const fits = ITEMS.every((item) => stock[item] >= items[item]); // R19
+      if (!fits) {
+        return { ok: false, error: "Not enough stock for this package" };
+      }
+
+      for (const item of ITEMS) {
+        stock[item] -= items[item]; // R20
+      }
+
+      const slip = makeSlip(rations, month); // R21
+      rations.push({ cnic: family.cnic, date: rationDate, slip, package: items });
+
+      return { ok: true, slip, package: items };
+    },
+
+    getMonthlyReport(month) {
+      const wanted = text(month);
+      const inMonth = rations.filter((ration) => monthOf(ration.date) === wanted); // R22
+
+      // R22: different families, not ration records.
+      const served = new Set(inMonth.map((ration) => ration.cnic));
+
+      // R23: every area, even 0, in the fixed order.
+      const byArea: Record<Area, number> = {
+        "Naya Nazimabad": 0,
+        Orangi: 0,
+        Korangi: 0,
+        Lyari: 0,
+        Malir: 0,
+      };
+      for (const family of families) {
+        if (served.has(family.cnic) && isArea(family.area)) byArea[family.area] += 1;
+      }
+
+      // R24: add up the package amounts, every item, even 0.
+      const stockUsed = emptyStock();
+      for (const ration of inMonth) {
+        for (const item of ITEMS) {
+          stockUsed[item] += ration.package[item] ?? 0;
+        }
+      }
+
+      // R25: eligible families with no ration this month, in registration order.
+      const notServed = families
+        .filter((family) => family.status === "eligible" && !served.has(family.cnic))
+        .map((family) => family.cnic);
+
+      return { familiesServed: served.size, byArea, stockUsed, notServed };
+    },
   };
 }
