@@ -18,6 +18,10 @@ The desk needs to know what is on the shelf before a family arrives. Volunteers 
 
 ## 3. Rules
 - R11: The desk keeps exactly five items, each with a fixed unit:
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
   | Item | Unit |
   |---|---|
   | Flour | kg |
@@ -29,12 +33,20 @@ The desk needs to know what is on the shelf before a family arrives. Volunteers 
   Every item starts at 0 on a new desk. Any other item name is refused.
 - R12: A volunteer adds stock for one item at a time. The quantity must be a whole number above 0, so 1 is allowed and 0, -5 and 2.5 are refused. There is no upper limit.
 - R13: Each family gets one of two packages, chosen by family size:
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
   | Package | Family size | Flour | Rice | Sugar | Oil | Daal |
   |---|---|---|---|---|---|---|
   | Small | 1 to 4 members | 10 kg | 5 kg | 2 kg | 2 litres | 2 kg |
   | Large | 5 or more members | 20 kg | 10 kg | 4 kg | 4 litres | 4 kg |
 
 - R14: An item is running low when its stock is at or below the Large package amount for that item:
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
   | Item | Low when stock is at or below |
   |---|---|
   | Flour | 20 kg |
@@ -58,10 +70,17 @@ The desk needs to know what is on the shelf before a family arrives. Volunteers 
 - R12-e: Given Flour is 7 kg, when the volunteer adds -5, then it is refused with the same message and Flour stays 7 kg.
 - R12-f: Given Flour is 7 kg, when the volunteer adds 2.5, then it is refused with the same message and Flour stays 7 kg.
 - R12-g: Given Flour is 7 kg, when the volunteer adds 100000, then it is accepted and Flour is 100007 kg (there is no upper limit).
+<<<<<<< HEAD
 - R13-a: Given a family has 4 members, when the volunteer looks up its package, then it is Small: flour 10 kg, rice 5 kg, sugar 2 kg, oil 2 litres, daal 2 kg.
 - R13-b: Given a family has 5 members, when the volunteer looks up its package, then it is Large: flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, daal 4 kg.
 - R13-c: Given a family has 3 members, when the volunteer looks up its package, then it is Small (just below the switch at 5).
 - R13-d: Given a family has 6 members, when the volunteer looks up its package, then it is Large (just above the switch at 5).
+=======
+- R13-a: Given a family has 4 members, when its package is chosen, then it is Small: flour 10 kg, rice 5 kg, sugar 2 kg, oil 2 litres, daal 2 kg.
+- R13-b: Given a family has 5 members, when its package is chosen, then it is Large: flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, daal 4 kg.
+- R13-c: Given a family has 3 members, when its package is chosen, then it is Small (just below the switch at 5).
+- R13-d: Given a family has 6 members, when its package is chosen, then it is Large (just above the switch at 5).
+>>>>>>> main
 - R13-e: Given the volunteer looks at the package list on the screen, then both packages are shown with all five amounts and units.
 - R14-a: Given Flour 20 kg, Rice 10 kg, Sugar 4 kg, Oil 4 litres and Daal 4 kg (every item exactly at its low level), when the screen shows the warning, then it names all five items.
 - R14-b: Given Flour 21 kg and every other item above its low level, when the screen is shown, then Flour is not named in the warning (just above the low level).
@@ -96,6 +115,7 @@ The desk needs to know what is on the shelf before a family arrives. Volunteers 
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
+<<<<<<< HEAD
 | R14 says "running low" but gives no number. When is an item low? | At or below one Large package: flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, daal 4 kg. |
 | Is an item that is exactly at the low level still low? | Yes. At or below counts as low. |
 | Is there a maximum quantity for one delivery? | No upper limit. Any whole number above 0. |
@@ -103,3 +123,12 @@ The desk needs to know what is on the shelf before a family arrives. Volunteers 
 
 ## 8. Change log
 - v1 (2026-12-14): first version; low levels fixed at one Large package, at or below.
+=======
+| R14 says "running low" but gives no number. When is an item low? | Not answered in the meeting. Proposed default: at or below one Large package — flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, daal 4 kg. You confirmed this in this session. |
+| Does stock exactly at the low level count as low? | Yes. At or below counts as low. Confirmed in this session. |
+| Is there a maximum quantity for one delivery? | No upper limit. Any whole number above 0. |
+| Are the units fixed as kg and litres? | Yes, as in the brief: oil in litres, the other four in kg. |
+
+## 8. Change log
+- v1 (2026-12-14): first version; low levels default to one Large package, at or below.
+>>>>>>> main

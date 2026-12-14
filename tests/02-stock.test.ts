@@ -6,8 +6,12 @@ import type { Item, RationDesk } from "@/lib/ration-desk";
 // (specs/02-stock/spec.md), so a failing test points straight at the rule.
 //
 // R11-d (the form's quantity box and Add stock button) cannot be tested here:
+<<<<<<< HEAD
 // the desk has no form. It stays for the screen check. Every other criterion is
 // tested against the desk, UNITS, PACKAGES or getPackage.
+=======
+// the desk has no form, so it stays for the screen check.
+>>>>>>> main
 
 const QUANTITY_MESSAGE = "Quantity must be a whole number above 0";
 const ITEM_MESSAGE = "Choose one of the five items";

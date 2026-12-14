@@ -23,9 +23,19 @@ const EMPTY_FORM = {
   income: "",
 };
 
+type FormFields = typeof EMPTY_FORM;
+
 const EMPTY_STOCK_FORM = { item: "", quantity: "" };
 
-type FormFields = typeof EMPTY_FORM;
+const EMPTY_RATION_FORM = { cnic: "", date: "" };
+
+/** R18, R21: the date box starts on today, using the local calendar day. */
+function today(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 function itemLabel(item: string): string {
   return item.charAt(0).toUpperCase() + item.slice(1);
@@ -37,7 +47,7 @@ function statusWords(status: Status): string {
   return "not eligible";
 }
 
-/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6, R12). */
+/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6). */
 function toNumber(value: string): number {
   return value.trim() === "" ? Number.NaN : Number(value);
 }
@@ -54,6 +64,12 @@ export default function Home() {
   const [lowItems, setLowItems] = useState<Item[]>([]);
   const [stockForm, setStockForm] = useState(EMPTY_STOCK_FORM);
   const [stockMessage, setStockMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rationForm, setRationForm] = useState(EMPTY_RATION_FORM);
+  const [rationMessage, setRationMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rationResult, setRationResult] = useState<{
+    slip: string;
+    package: Record<Item, number>;
+  } | null>(null);
 
   // R7, R15: start from the saved families and stock, or from an empty desk.
   useEffect(() => {
@@ -68,6 +84,7 @@ export default function Home() {
     desk.current = current;
     setStockTable(current.getStock());
     setLowItems(current.getLowStockItems());
+    setRationForm({ cnic: "", date: today() });
     setReady(true);
   }, []);
 
@@ -89,6 +106,12 @@ export default function Home() {
   function changeStock(field: keyof typeof EMPTY_STOCK_FORM) {
     return (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
       setStockForm({ ...stockForm, [field]: event.target.value });
+    };
+  }
+
+  function changeRation(field: keyof typeof EMPTY_RATION_FORM) {
+    return (event: ChangeEvent<HTMLInputElement>) => {
+      setRationForm({ ...rationForm, [field]: event.target.value });
     };
   }
 
@@ -149,6 +172,27 @@ export default function Home() {
     if (!current) return;
     setFound(current.getFamily(cnicToFind) ?? null);
     setSearched(true);
+  }
+
+  // R16 to R21: the desk decides; the page only shows the slip or the refusal.
+  function onDistribute(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = desk.current;
+    if (!current) return;
+
+    const result = current.distribute(rationForm.cnic, rationForm.date);
+
+    if (!result.ok) {
+      setRationResult(null);
+      setRationMessage({ ok: false, text: result.error });
+      return;
+    }
+
+    save(current);
+    refreshStock(current); // R20: the stock table drops straight away
+    setRationResult({ slip: result.slip, package: result.package });
+    setRationMessage({ ok: true, text: "Ration given." });
+    setRationForm({ cnic: "", date: rationForm.date });
   }
 
   return (
@@ -301,6 +345,58 @@ export default function Home() {
             </tr>
           </tbody>
         </table>
+      </section>
+
+      <section>
+        <h2>Give ration</h2>
+        <form onSubmit={onDistribute}>
+          <label>
+            CNIC
+            <input name="cnic" value={rationForm.cnic} onChange={changeRation("cnic")} />
+          </label>
+          <label>
+            Date
+            <input
+              type="date"
+              name="date"
+              value={rationForm.date}
+              onChange={changeRation("date")}
+            />
+          </label>
+          <button type="submit" disabled={!ready}>
+            Give ration
+          </button>
+        </form>
+        {rationMessage && (
+          <p className={rationMessage.ok ? "message-ok" : "message-error"}>
+            {rationMessage.text}
+          </p>
+        )}
+        {rationResult && (
+          <div className="ration-slip">
+            <p>
+              Slip number <strong>{rationResult.slip}</strong> {/* R21 */}
+            </p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Given</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ITEMS.map((item) => (
+                  <tr key={item}>
+                    <td>{itemLabel(item)}</td>
+                    <td>
+                      {rationResult.package[item]} {UNITS[item]}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section>
