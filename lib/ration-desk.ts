@@ -56,6 +56,59 @@ export type RationDesk = {
 const CNIC_PATTERN = /^\d{5}-\d{7}-\d{1}$/; // R2
 const PHONE_PATTERN = /^03\d{9}$/; // R3
 
+/** R11: the unit each item is counted in. */
+export const UNITS: Record<Item, string> = {
+  flour: "kg",
+  rice: "kg",
+  sugar: "kg",
+  oil: "litres",
+  daal: "kg",
+};
+
+/** R13: what each package holds, chosen by family size. */
+export const PACKAGES: Record<"small" | "large", Record<Item, number>> = {
+  small: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+  large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+};
+
+/** R14: an item is low when it is at or below the Large package amount. */
+const LOW_LEVEL: Record<Item, number> = PACKAGES.large;
+
+export type PackageName = "small" | "large";
+
+/** R13: the package a family of this size gets, with a copy of its amounts. */
+export function getPackage(members: number): { name: PackageName; items: Record<Item, number> } {
+  const name: PackageName = members >= 5 ? "large" : "small";
+  return { name, items: { ...PACKAGES[name] } };
+}
+
+/** R11: only the five items exist. */
+function isItem(value: string): value is Item {
+  return (ITEMS as readonly string[]).includes(value);
+}
+
+/** R11: every item starts at 0. */
+function emptyStock(): Record<Item, number> {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+/** R15: the desk continues from the stock the page saved, or starts at 0. */
+function readStock(saved: DeskData): Record<Item, number> {
+  const stock = emptyStock();
+  if (saved === null || typeof saved !== "object") return stock;
+
+  const savedStock = (saved as { stock?: unknown }).stock;
+  if (savedStock === null || typeof savedStock !== "object") return stock;
+
+  for (const item of ITEMS) {
+    const value = (savedStock as Record<string, unknown>)[item];
+    if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+      stock[item] = value;
+    }
+  }
+  return stock;
+}
+
 /** Removes the spaces at the start and end of what the volunteer typed. */
 function text(value: string): string {
   return value.trim();
@@ -100,6 +153,7 @@ function statusFor(members: number, income: number): Status {
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families = readFamilies(saved);
+  const stock = readStock(saved);
 
   /** Features 2 to 4 are built in later specs. */
   function notBuilt(): never {
@@ -161,12 +215,28 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData() {
-      return { families: [...families] };
+      return { families: [...families], stock: { ...stock } };
     },
 
-    addStock: notBuilt, // R12: feature 2
-    getStock: notBuilt, // R11: feature 2
-    getLowStockItems: notBuilt, // R14: feature 2
+    addStock(item, quantity) {
+      if (!isItem(item)) {
+        return { ok: false, error: "Choose one of the five items" }; // R11
+      }
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        return { ok: false, error: "Quantity must be a whole number above 0" }; // R12
+      }
+      stock[item] += quantity; // R15: adding only, so stock never goes below 0
+      return { ok: true };
+    },
+
+    getStock() {
+      return { ...stock };
+    },
+
+    getLowStockItems() {
+      return ITEMS.filter((item) => stock[item] <= LOW_LEVEL[item]); // R14
+    },
+
     distribute: notBuilt, // R16: feature 3
     getMonthlyReport: notBuilt, // R22: feature 4
   };
