@@ -71,16 +71,16 @@ export const PACKAGES: Record<"small" | "large", Record<Item, number>> = {
   large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
 };
 
+/** R14: an item is low when it is at or below the Large package amount. */
+const LOW_LEVEL: Record<Item, number> = PACKAGES.large;
+
 export type PackageName = "small" | "large";
 
-/** R13: 1 to 4 members get Small; 5 or more get Large. */
+/** R13: the package a family of this size gets, with a copy of its amounts. */
 export function getPackage(members: number): { name: PackageName; items: Record<Item, number> } {
   const name: PackageName = members >= 5 ? "large" : "small";
   return { name, items: { ...PACKAGES[name] } };
 }
-
-/** R14: an item is low when it is at or below the Large package amount. */
-const LOW_LEVEL: Record<Item, number> = PACKAGES.large;
 
 /** R11: only the five items exist. */
 function isItem(value: string): value is Item {
@@ -92,7 +92,7 @@ function emptyStock(): Record<Item, number> {
   return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
 }
 
-/** R15: continue from the stock the page saved, or start at 0. */
+/** R15: the desk continues from the stock the page saved, or starts at 0. */
 function readStock(saved: DeskData): Record<Item, number> {
   const stock = emptyStock();
   if (saved === null || typeof saved !== "object") return stock;
@@ -236,6 +236,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getLowStockItems() {
       return ITEMS.filter((item) => stock[item] <= LOW_LEVEL[item]); // R14
     },
+
     distribute: notBuilt, // R16: feature 3
     getMonthlyReport: notBuilt, // R22: feature 4
   };

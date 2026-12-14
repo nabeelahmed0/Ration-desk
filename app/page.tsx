@@ -23,9 +23,9 @@ const EMPTY_FORM = {
   income: "",
 };
 
-type FormFields = typeof EMPTY_FORM;
-
 const EMPTY_STOCK_FORM = { item: "", quantity: "" };
+
+type FormFields = typeof EMPTY_FORM;
 
 function itemLabel(item: string): string {
   return item.charAt(0).toUpperCase() + item.slice(1);
@@ -37,7 +37,7 @@ function statusWords(status: Status): string {
   return "not eligible";
 }
 
-/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6). */
+/** An empty box becomes NaN, so the desk refuses it instead of reading 0 (R5, R6, R12). */
 function toNumber(value: string): number {
   return value.trim() === "" ? Number.NaN : Number(value);
 }
