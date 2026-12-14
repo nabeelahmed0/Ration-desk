@@ -109,9 +109,33 @@ function readStock(saved: DeskData): Record<Item, number> {
   return stock;
 }
 
+/** One ration given to one family. It is what makes R18 and R21 possible. */
+export type Ration = {
+  cnic: string;
+  date: string; // like "2026-12-14"
+  slip: string; // like "RD-2026-12-0001"
+  package: Record<Item, number>;
+};
+
 /** Removes the spaces at the start and end of what the volunteer typed. */
 function text(value: string): string {
   return value.trim();
+}
+
+/** R18, R21: the month is the YYYY-MM part of the ration date. */
+function monthOf(date: string): string {
+  return text(date).slice(0, 7);
+}
+
+/** R18: only a ration in the same calendar month blocks a new one. */
+function hasRationInMonth(rations: Ration[], cnic: string, month: string): boolean {
+  return rations.some((ration) => ration.cnic === cnic && monthOf(ration.date) === month);
+}
+
+/** R21: RD-YYYY-MM-0001, counting the rations already given in that month. */
+function makeSlip(rations: Ration[], month: string): string {
+  const used = rations.filter((ration) => monthOf(ration.date) === month).length;
+  return `RD-${month}-${String(used + 1).padStart(4, "0")}`;
 }
 
 /** R3: spaces and dashes are removed from the phone before it is checked. */
@@ -129,6 +153,15 @@ function readFamilies(saved: DeskData): Family[] {
   if (saved !== null && typeof saved === "object") {
     const families = (saved as { families?: unknown }).families;
     if (Array.isArray(families)) return [...(families as Family[])];
+  }
+  return [];
+}
+
+/** R18, R21: continue from the rations the page saved, or start with none. */
+function readRations(saved: DeskData): Ration[] {
+  if (saved !== null && typeof saved === "object") {
+    const rations = (saved as { rations?: unknown }).rations;
+    if (Array.isArray(rations)) return [...(rations as Ration[])];
   }
   return [];
 }
@@ -154,8 +187,9 @@ function statusFor(members: number, income: number): Status {
 export function createRationDesk(saved?: DeskData): RationDesk {
   const families = readFamilies(saved);
   const stock = readStock(saved);
+  const rations = readRations(saved);
 
-  /** Features 2 to 4 are built in later specs. */
+  /** Feature 4 is built in its own spec. */
   function notBuilt(): never {
     throw new Error("Not built yet");
   }
@@ -215,7 +249,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData() {
-      return { families: [...families], stock: { ...stock } };
+      return { families: [...families], stock: { ...stock }, rations: [...rations] }; // R18, R21
     },
 
     addStock(item, quantity) {
@@ -236,7 +270,44 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getLowStockItems() {
       return ITEMS.filter((item) => stock[item] <= LOW_LEVEL[item]); // R14
     },
-    distribute: notBuilt, // R16: feature 3
+    // The checks run in the plan's fixed order: R17, R16, R18, R19.
+    // Only when all of them pass does the stock go down (R20) and a slip exist (R21).
+    distribute(cnic, date) {
+      const wanted = text(cnic);
+      const family = families.find((f) => f.cnic === wanted); // R17
+      if (!family) {
+        return { ok: false, error: "No family found with that CNIC" };
+      }
+
+      if (family.status === "review") { // R16
+        return { ok: false, error: "This family must be checked by a supervisor" };
+      }
+      if (family.status !== "eligible") {
+        return { ok: false, error: "This family is not eligible for ration" };
+      }
+
+      const rationDate = text(date);
+      const month = monthOf(rationDate);
+      if (hasRationInMonth(rations, family.cnic, month)) { // R18
+        return { ok: false, error: "This family already got ration this month" };
+      }
+
+      const { items } = getPackage(family.members); // R19
+      const fits = ITEMS.every((item) => stock[item] >= items[item]); // R19
+      if (!fits) {
+        return { ok: false, error: "Not enough stock for this package" };
+      }
+
+      for (const item of ITEMS) {
+        stock[item] -= items[item]; // R20
+      }
+
+      const slip = makeSlip(rations, month); // R21
+      rations.push({ cnic: family.cnic, date: rationDate, slip, package: items });
+
+      return { ok: true, slip, package: items };
+    },
+
     getMonthlyReport: notBuilt, // R22: feature 4
   };
 }
