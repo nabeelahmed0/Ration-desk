@@ -1,7 +1,7 @@
 # Spec: Monthly report
 
 - Feature: 04 Report
-- Status: Checked
+- Status: Done
 <!-- Draft = being written. Checked = you checked it against the brief. Done = merged. -->
 
 > A spec says WHAT and WHY. Do not write code, file names or libraries here.
@@ -66,7 +66,7 @@ At the end of each month the supervisor needs to see how many families got ratio
   Daal,2,kg
   Families not served
   Zainab Bibi,42102-*******-5,Korangi
-  Yusuf Khan,42102-6666666-6,Naya Nazimabad
+  Yusuf Khan,42102-*******-6,Naya Nazimabad
   ```
 - R26-c: Given every eligible family got ration in December 2026, when the CSV is made, then the `Families not served` section contains only the line `None`.
 - R26-d: Given a family named `Khan, Zainab` is in the not-served list, when the CSV is made, then that row starts with `"Khan, Zainab",` (the comma inside the name does not split the row).
@@ -106,3 +106,4 @@ At the end of each month the supervisor needs to see how many families got ratio
 
 ## 8. Change log
 - v1 (2026-12-14): first version; four-section CSV, masked CNICs, registration-order not-served list, pure CSV function.
+- v2 (2026-12-14): R26-b's example now shows Yusuf's CNIC masked, as R26 and R9 require.

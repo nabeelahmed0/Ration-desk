@@ -36,14 +36,14 @@ The report for `2026-12` uses the ration above and ignores every ration whose da
 | Function | Input | Output | Rules |
 |---|---|---|---|
 | getMonthlyReport(month) | month like `2026-12` | { familiesServed, byArea, stockUsed, notServed } | R22, R23, R24, R25 |
-| reportToCsv(report, families) | a report and the not-served families in the same order | the CSV text | R26 |
+| reportToCsv(month, report, families) | the month, a report and the not-served families in the same order | { name, text }: the file name and the CSV text | R26 |
 | getData() / createRationDesk(saved?) | saved data or nothing | the families and rations the report reads | R22 to R25 |
 | getFamily(cnic) | a CNIC | the family, for the screen's names | R25 |
 | maskCnic(cnic) | a CNIC | the masked CNIC used in the CSV | R26 |
 
 Internal helpers (not part of the contract): monthOf(date) (already there), rationsInMonth(month), servedCnicSet(month), emptyStock, csvCell(value).
 
-`reportToCsv` returns the exact lines written in R26-b, ending with a line break. `families` holds one entry per `report.notServed` CNIC, in the same order; the function masks each CNIC itself.
+`reportToCsv` returns the exact lines written in R26-b, ending with a line break, and the file name from the same month. `families` holds one entry per `report.notServed` CNIC, in the same order; the function masks each CNIC itself.
 
 ## 5. Screens
 One **Monthly report** block at the end of the page:
@@ -93,4 +93,4 @@ One **Monthly report** block at the end of the page:
 - **Families and report out of step.** `reportToCsv` needs the not-served families in the same order as the report; the page builds them with `getFamily` from `report.notServed`.
 - **Old saved data.** Feature 1 and 2 data has no `rations`, so every month must report zeros and an empty served set rather than throwing.
 - **Timezone in the month picker.** The default month comes from the local date, never from a UTC conversion that could show the wrong month near midnight.
-- **The unresolved merge.** `lib/ration-desk.ts` and `app/page.tsx` currently contain merge conflict markers from the Feature 3 merge; resolve that before task 5, or the build is broken for reasons unrelated to this feature.
+- **The merge conflict.** `lib/ration-desk.ts` and `app/page.tsx` had merge conflict markers from the Feature 3 merge; the merge was resolved on `feature/02-stock`, keeping Features 2 and 3, before this feature was built.

@@ -1,23 +1,13 @@
 import { describe, expect, it } from "vitest";
-import * as deskModule from "@/lib/ration-desk";
-import { PACKAGES, createRationDesk } from "@/lib/ration-desk";
-import type { Family, Item, MonthlyReport, RationDesk, Status } from "@/lib/ration-desk";
+import { PACKAGES, createRationDesk, reportToCsv } from "@/lib/ration-desk";
+import type { Family, Item, RationDesk, Status } from "@/lib/ration-desk";
 
 // Every test is named with the acceptance criterion it checks
 // (specs/04-report/spec.md), so a failing test points straight at the rule.
 // All R22 to R26 criteria are desk or pure-function rules, so each one has a
 // test here. The screen and the real download are checked by hand.
-//
-// reportToCsv is planned in task 9 and is not in the desk yet. It is declared
-// here so this file still type-checks while red; at run time it is undefined
-// and every R26 test fails. It returns both parts of the file: its name and
-// its text, so the file name (R26-a) can be tested too.
-const { reportToCsv } = deskModule as typeof deskModule & {
-  reportToCsv: (
-    report: MonthlyReport,
-    families: Family[],
-  ) => { name: string; text: string };
-};
+// reportToCsv returns both parts of the file, its name and its text, so the
+// file name (R26-a) can be tested too.
 
 type TestRation = {
   cnic: string;
@@ -101,9 +91,10 @@ describe("R23: families served in each of the five areas", () => {
   });
 
   it("R23-b: two families in Orangi count as 2", () => {
+    const omar = family("Omar Farooq", "42103-7777777-7", "Orangi", 2, "eligible");
     const desk = deskWith(
-      [BILAL, ZAINAB],
-      [ration(BILAL.cnic, "2026-12-05", SMALL), ration(ZAINAB.cnic, "2026-12-20", SMALL)],
+      [BILAL, omar],
+      [ration(BILAL.cnic, "2026-12-05", SMALL), ration(omar.cnic, "2026-12-20", SMALL)],
     );
     expect(desk.getMonthlyReport("2026-12").byArea.Orangi).toBe(2);
   });
@@ -194,7 +185,7 @@ describe("R26: the CSV file", () => {
   it("R26-a: the file is named report-2026-12.csv", () => {
     const desk = deskWith([BILAL], [ration(BILAL.cnic, "2026-12-05", SMALL)]);
     const report = desk.getMonthlyReport("2026-12");
-    expect(reportToCsv(report, []).name).toBe("report-2026-12.csv");
+    expect(reportToCsv("2026-12", report, []).name).toBe("report-2026-12.csv");
   });
 
   it("R26-b: the CSV has the four sections in the exact R26-b lines", () => {
@@ -226,16 +217,16 @@ describe("R26: the CSV file", () => {
         "Daal,2,kg",
         "Families not served",
         "Zainab Bibi,42102-*******-5,Korangi",
-        "Yusuf Khan,42102-6666666-6,Naya Nazimabad",
+        "Yusuf Khan,42102-*******-6,Naya Nazimabad",
       ].join("\n") + "\n";
 
-    expect(reportToCsv(report, families).text).toBe(expected);
+    expect(reportToCsv("2026-12", report, families).text).toBe(expected);
   });
 
   it("R26-c: an empty not-served list writes None", () => {
     const desk = deskWith([BILAL], [ration(BILAL.cnic, "2026-12-05", SMALL)]);
     const report = desk.getMonthlyReport("2026-12");
-    expect(reportToCsv(report, []).text.endsWith("Families not served\nNone\n")).toBe(true);
+    expect(reportToCsv("2026-12", report, []).text.endsWith("Families not served\nNone\n")).toBe(true);
   });
 
   it("R26-d: a name with a comma is quoted", () => {
@@ -245,7 +236,7 @@ describe("R26: the CSV file", () => {
     const families = report.notServed.map(
       (cnic) => desk.getFamily(cnic) as Family,
     );
-    expect(reportToCsv(report, families).text).toContain(
+    expect(reportToCsv("2026-12", report, families).text).toContain(
       'Families not served\n"Khan, Zainab",42102-*******-5,Korangi\n',
     );
   });
@@ -256,7 +247,7 @@ describe("R26: the CSV file", () => {
     const families = report.notServed.map(
       (cnic) => desk.getFamily(cnic) as Family,
     );
-    const text = reportToCsv(report, families).text;
+    const text = reportToCsv("2026-12", report, families).text;
     expect(text).toContain("42102-*******-5");
     expect(text).not.toContain("42102-5555555-5");
   });

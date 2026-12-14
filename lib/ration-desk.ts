@@ -172,6 +172,47 @@ export function maskCnic(cnic: string): string {
   return `${start}-${"*".repeat(middle.length)}-${end}`;
 }
 
+/** R26: a comma or a double quote would break the row, so wrap and double it. */
+function csvCell(value: string): string {
+  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+/**
+ * R26: the four-section CSV for one month.
+ * `families` holds the not-served families in the same order as report.notServed.
+ * It returns both parts of the file: the name and the text.
+ */
+export function reportToCsv(
+  month: string,
+  report: MonthlyReport,
+  families: Family[],
+): { name: string; text: string } {
+  const lines: string[] = [
+    "Summary",
+    `Month,${month}`,
+    `Families served,${report.familiesServed}`,
+    "Families by area",
+    ...AREAS.map((area) => `${csvCell(area)},${report.byArea[area]}`),
+    "Stock used",
+    ...ITEMS.map((item) => {
+      const label = item.charAt(0).toUpperCase() + item.slice(1);
+      return `${label},${report.stockUsed[item]},${UNITS[item]}`;
+    }),
+    "Families not served",
+  ];
+
+  if (families.length === 0) {
+    lines.push("None");
+  } else {
+    for (const family of families) {
+      lines.push(`${csvCell(family.name)},${maskCnic(family.cnic)},${csvCell(family.area)}`);
+    }
+  }
+
+  return { name: `report-${month}.csv`, text: lines.join("\n") + "\n" };
+}
+
 /** R8: income per person decides the status; the exact value is compared, never rounded. */
 function statusFor(members: number, income: number): Status {
   const perPerson = income / members;
@@ -188,11 +229,6 @@ export function createRationDesk(saved?: DeskData): RationDesk {
   const families = readFamilies(saved);
   const stock = readStock(saved);
   const rations = readRations(saved);
-
-  /** Feature 4 is built in its own spec. */
-  function notBuilt(): never {
-    throw new Error("Not built yet");
-  }
 
   return {
     registerFamily(input) {
@@ -308,6 +344,39 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ok: true, slip, package: items };
     },
 
-    getMonthlyReport: notBuilt, // R22: feature 4
+    getMonthlyReport(month) {
+      const wanted = text(month);
+      const inMonth = rations.filter((ration) => monthOf(ration.date) === wanted); // R22
+
+      // R22: different families, not ration records.
+      const served = new Set(inMonth.map((ration) => ration.cnic));
+
+      // R23: every area, even 0, in the fixed order.
+      const byArea: Record<Area, number> = {
+        "Naya Nazimabad": 0,
+        Orangi: 0,
+        Korangi: 0,
+        Lyari: 0,
+        Malir: 0,
+      };
+      for (const family of families) {
+        if (served.has(family.cnic) && isArea(family.area)) byArea[family.area] += 1;
+      }
+
+      // R24: add up the package amounts, every item, even 0.
+      const stockUsed = emptyStock();
+      for (const ration of inMonth) {
+        for (const item of ITEMS) {
+          stockUsed[item] += ration.package[item] ?? 0;
+        }
+      }
+
+      // R25: eligible families with no ration this month, in registration order.
+      const notServed = families
+        .filter((family) => family.status === "eligible" && !served.has(family.cnic))
+        .map((family) => family.cnic);
+
+      return { familiesServed: served.size, byArea, stockUsed, notServed };
+    },
   };
 }
