@@ -1,0 +1,84 @@
+# Plan: Stock at the desk
+
+- Spec: specs/02-stock/spec.md
+
+> A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
+
+## 1. Approach
+Stock is one `Record<Item, number>` per desk, starting at 0, kept inside `createRationDesk` beside the families. `addStock` checks the item name and the amount before it touches the shelf, so a refusal changes nothing. `getLowStockItems` compares each item with the fixed low level, which is the same table as the Large package, held once. `getData()` saves families and stock together and `readStock` brings them back. The page only shows the table, the warning, the add form and the package list; units and package amounts are exported constants, so the numbers live in one place.
+
+## 2. Files
+| File | New or changed | What it does |
+|---|---|---|
+| lib/ration-desk.ts | changed | stock, addStock, getStock, getLowStockItems, and the UNITS and PACKAGES constants |
+| tests/02-stock.test.ts | new | tests for R11, R12, R14 and R15; the screen criteria are checked on the page |
+| app/page.tsx | changed | stock table, low warning, add stock form, package tables |
+| app/globals.css | changed | table styles, low rows, warning box |
+
+## 3. Data
+```ts
+{
+  families: [ { name: "Bilal Ahmed", cnic: "42101-1234567-1", ... } ],
+  stock: { flour: 25, rice: 10, sugar: 4, oil: 4, daal: 4 }
+}
+```
+Units and package amounts are not per-desk data: they are fixed constants, so two desks always agree on them and on the low levels.
+
+## 4. Functions
+| Function | Input | Output | Rules |
+|---|---|---|---|
+| addStock(item, quantity) | item name, whole amount | { ok: true } or { ok: false, error } | R11, R12, R15 |
+| getStock() | none | copy of Record<Item, number> | R11, R15 |
+| getLowStockItems() | none | Item[] of every item at or below its low level | R14 |
+| createRationDesk(saved?) | saved data or nothing | a desk with its own shelf | R15 |
+| getData() | none | families and stock, for the page to store | R15 |
+| UNITS (constant) | none | kg or litres for each item | R11 |
+| PACKAGES (constant) | none | Small and Large amounts for the five items | R13 |
+
+Internal helpers (not part of the contract): isItem, emptyStock, readStock, LOW_LEVEL.
+
+## 5. Screens
+One stock block and one package block under the family screen:
+- **Stock table:** a row per item with Amount and Unit (kg for flour, rice, sugar and daal; litres for oil), every row tinted when that item is low.
+- **Low warning:** one line above the table, at all times, that names every low item, for example "Running low: Rice, Sugar, Oil, Daal". Hidden when nothing is low.
+- **Add stock form:** a dropdown of exactly the five items, a quantity box and an Add stock button, with one message below it for a refusal or a success.
+- **Packages table:** two rows, Small (1 to 4 members) and Large (5 or more), each with all five amounts and units.
+
+## 6. Test plan
+`tests/02-stock.test.ts` holds 18 tests. Seven criteria are screen-only (units in the table, the form, and the package amounts shown): the desk has no function for units or package sizes, so those are checked on the page and marked "screen check" here.
+
+| Test name | Checks criterion | Test file |
+|---|---|---|
+| R11-a: a new desk starts with every item at 0 | R11-a | tests/02-stock.test.ts |
+| R11-b: every row shows its unit | R11-b | screen check |
+| R11-c: an unknown item is refused and nothing changes | R11-c | tests/02-stock.test.ts |
+| R11-d: the form has the five items, a quantity and an Add stock button | R11-d | screen check |
+| R12-a: adding 25 kg of flour makes flour 25 | R12-a | tests/02-stock.test.ts |
+| R12-b: two deliveries of rice add up to 25 | R12-b | tests/02-stock.test.ts |
+| R12-c: 1 is the smallest allowed amount | R12-c | tests/02-stock.test.ts |
+| R12-d: quantity 0 is refused and flour stays 7 | R12-d | tests/02-stock.test.ts |
+| R12-e: quantity -5 is refused and flour stays 7 | R12-e | tests/02-stock.test.ts |
+| R12-f: quantity 2.5 is refused and flour stays 7 | R12-f | tests/02-stock.test.ts |
+| R12-g: there is no upper limit, 100000 is accepted | R12-g | tests/02-stock.test.ts |
+| R13-a: 4 members gets the Small package | R13-a | screen check |
+| R13-b: 5 members gets the Large package | R13-b | screen check |
+| R13-c: 3 members is Small | R13-c | screen check |
+| R13-d: 6 members is Large | R13-d | screen check |
+| R13-e: both package tables are shown with all amounts and units | R13-e | screen check |
+| R14-a: every item exactly at its low level is named | R14-a | tests/02-stock.test.ts |
+| R14-b: flour at 21 is not named | R14-b | tests/02-stock.test.ts |
+| R14-c: flour at 19 is named | R14-c | tests/02-stock.test.ts |
+| R14-d: only sugar and oil are named | R14-d | tests/02-stock.test.ts |
+| R14-e: no item low means no warning | R14-e | tests/02-stock.test.ts |
+| R14-f: sugar at 0 is named | R14-f | tests/02-stock.test.ts |
+| R15-a: a refused -5 leaves flour at 0 | R15-a | tests/02-stock.test.ts |
+| R15-b: a refused 0 leaves flour at 5 | R15-b | tests/02-stock.test.ts |
+| R15-c: oil 4 plus 6 makes 10 and clears the warning | R15-c | tests/02-stock.test.ts |
+
+## 7. Risks
+- **Low level drifting from the package.** If someone changes the Large package, R14 must change with it; `LOW_LEVEL` is `PACKAGES.large`, so there is one table, not two.
+- **A half add.** Adding to the shelf before checking the amount would leave stock changed on a refusal. Check the item and the amount first, then add.
+- **Units copied onto the page.** A second copy of the units or package numbers would drift; the page imports `UNITS` and `PACKAGES`.
+- **Old saved data.** Feature 1 data has no `stock` key, so `readStock` must start at 0 instead of crashing, and a damaged or negative saved value must not load as negative (R15).
+- **Screen criteria with no test.** Seven criteria are checked by hand; if the page changes later, only a human will notice, so the by-hand check must stay in tasks.md.
+- **The warning and the table disagreeing.** Both read the same desk (`getLowStockItems` and `getStock`), and the page refreshes both after every add.

@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createRationDesk } from "@/lib/ration-desk";
+import { ITEMS, PACKAGES, UNITS, createRationDesk, getPackage } from "@/lib/ration-desk";
 import type { Item, RationDesk } from "@/lib/ration-desk";
 
 // Every test is named with the acceptance criterion it checks
 // (specs/02-stock/spec.md), so a failing test points straight at the rule.
 //
-// R11-b, R11-d and R13-a to R13-e are screen criteria (units in the table, the
-// form, the two package tables). The desk has no function for units or package
-// sizes, so those stay for the screen check; this file covers every criterion
-// the desk can answer.
+// R11-d (the form's quantity box and Add stock button) cannot be tested here:
+// the desk has no form. It stays for the screen check. Every other criterion is
+// tested against the desk, UNITS, PACKAGES or getPackage.
 
 const QUANTITY_MESSAGE = "Quantity must be a whole number above 0";
 const ITEM_MESSAGE = "Choose one of the five items";
@@ -39,6 +38,16 @@ describe("R11: the five items, each starting at 0", () => {
   it("R11-a: a new desk starts with every item at 0", () => {
     const desk = createRationDesk();
     expect(stock(desk)).toEqual({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
+  });
+
+  it("R11-b: every item has its unit, kg except oil in litres", () => {
+    expect(UNITS).toEqual({
+      flour: "kg",
+      rice: "kg",
+      sugar: "kg",
+      oil: "litres",
+      daal: "kg",
+    });
   });
 
   it("R11-c: an unknown item is refused and nothing changes", () => {
@@ -93,6 +102,41 @@ describe("R12: adding stock", () => {
     const desk = deskWith({ flour: 7 });
     expect(desk.addStock("flour", 100000).ok).toBe(true);
     expect(stock(desk).flour).toBe(100007);
+  });
+});
+
+describe("R13: the Small and Large packages", () => {
+  it("R13-a: 4 members get the Small package", () => {
+    expect(getPackage(4)).toEqual({
+      name: "small",
+      items: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+    });
+  });
+
+  it("R13-b: 5 members get the Large package", () => {
+    expect(getPackage(5)).toEqual({
+      name: "large",
+      items: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+    });
+  });
+
+  it("R13-c: 3 members is Small, just below the switch at 5", () => {
+    expect(getPackage(3).name).toBe("small");
+  });
+
+  it("R13-d: 6 members is Large, just above the switch at 5", () => {
+    expect(getPackage(6).name).toBe("large");
+  });
+
+  it("R13-e: both packages hold all five amounts, and each item has a unit", () => {
+    expect(Object.keys(PACKAGES).sort()).toEqual(["large", "small"]);
+    expect(PACKAGES.small).toEqual({ flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 });
+    expect(PACKAGES.large).toEqual({ flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 });
+    expect(Object.keys(PACKAGES.small).sort()).toEqual([...ITEMS].sort());
+    expect(Object.keys(PACKAGES.large).sort()).toEqual([...ITEMS].sort());
+    for (const item of ITEMS) {
+      expect(UNITS[item]).toBeTruthy();
+    }
   });
 });
 
