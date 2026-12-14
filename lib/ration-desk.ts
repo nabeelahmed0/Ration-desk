@@ -82,7 +82,16 @@ function readFamilies(saved: DeskData): Family[] {
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
-  throw new Error("Not built yet"); // R9: built in task 10
+  const [start, middle, end] = cnic.split("-"); // R9
+  return `${start}-${"*".repeat(middle.length)}-${end}`;
+}
+
+/** R8: income per person decides the status; the exact value is compared, never rounded. */
+function statusFor(members: number, income: number): Status {
+  const perPerson = income / members;
+  if (perPerson <= 8000) return "eligible";
+  if (perPerson <= 12000) return "review";
+  return "not_eligible";
 }
 
 /**
@@ -120,15 +129,27 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         return { ok: false, error: "Area must be one of the five desk areas" }; // R4
       }
 
-      // R8: the real status is built in task 9. Until then the family is kept as "review".
+      const { members, income } = input;
+      if (!Number.isInteger(members) || members < 1 || members > 20) {
+        return { ok: false, error: "Family members must be between 1 and 20" }; // R5
+      }
+
+      if (!Number.isInteger(income) || income < 0) {
+        return { ok: false, error: "Income must be a whole number of rupees" }; // R6
+      }
+
+      if (families.some((family) => family.cnic === cnic)) {
+        return { ok: false, error: "This family is already registered" }; // R7
+      }
+
       const family: Family = {
         name,
         cnic,
         phone,
         area,
-        members: input.members,
-        income: input.income,
-        status: "review",
+        members,
+        income,
+        status: statusFor(members, income), // R8
       };
       families.push(family);
       return { ok: true, status: family.status };
