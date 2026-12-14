@@ -53,9 +53,36 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
+const CNIC_PATTERN = /^\d{5}-\d{7}-\d{1}$/; // R2
+const PHONE_PATTERN = /^03\d{9}$/; // R3
+
+/** Removes the spaces at the start and end of what the volunteer typed. */
+function text(value: string): string {
+  return value.trim();
+}
+
+/** R3: spaces and dashes are removed from the phone before it is checked. */
+function cleanPhone(value: string): string {
+  return text(value).replace(/[\s-]/g, "");
+}
+
+/** R4: the area must be one of the five desk areas. */
+function isArea(value: string): value is Area {
+  return (AREAS as readonly string[]).includes(value);
+}
+
+/** R7: the desk continues from the data the page saved, or starts empty. */
+function readFamilies(saved: DeskData): Family[] {
+  if (saved !== null && typeof saved === "object") {
+    const families = (saved as { families?: unknown }).families;
+    if (Array.isArray(families)) return [...(families as Family[])];
+  }
+  return [];
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
-  throw new Error("Not built yet");
+  throw new Error("Not built yet"); // R9: built in task 10
 }
 
 /**
@@ -63,5 +90,63 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  throw new Error("Not built yet");
+  const families = readFamilies(saved);
+
+  /** Features 2 to 4 are built in later specs. */
+  function notBuilt(): never {
+    throw new Error("Not built yet");
+  }
+
+  return {
+    registerFamily(input) {
+      // The checks run in the spec's order and stop at the first fault (R10).
+      const name = text(input.name);
+      if (name === "") {
+        return { ok: false, error: "Please enter the head of the family's name" }; // R1
+      }
+
+      const cnic = text(input.cnic);
+      if (!CNIC_PATTERN.test(cnic)) {
+        return { ok: false, error: "CNIC must look like 42101-1234567-1" }; // R2
+      }
+
+      const phone = cleanPhone(input.phone);
+      if (!PHONE_PATTERN.test(phone)) {
+        return { ok: false, error: "Phone must be 11 digits and start with 03" }; // R3
+      }
+
+      const area = text(input.area);
+      if (!isArea(area)) {
+        return { ok: false, error: "Area must be one of the five desk areas" }; // R4
+      }
+
+      // R8: the real status is built in task 9. Until then the family is kept as "review".
+      const family: Family = {
+        name,
+        cnic,
+        phone,
+        area,
+        members: input.members,
+        income: input.income,
+        status: "review",
+      };
+      families.push(family);
+      return { ok: true, status: family.status };
+    },
+
+    getFamily(cnic) {
+      const wanted = text(cnic);
+      return families.find((family) => family.cnic === wanted);
+    },
+
+    getData() {
+      return { families: [...families] };
+    },
+
+    addStock: notBuilt, // R12: feature 2
+    getStock: notBuilt, // R11: feature 2
+    getLowStockItems: notBuilt, // R14: feature 2
+    distribute: notBuilt, // R16: feature 3
+    getMonthlyReport: notBuilt, // R22: feature 4
+  };
 }

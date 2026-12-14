@@ -7,9 +7,9 @@
 - [x] 1 (R1, R2): Write tests for the name and the CNIC | Files: tests/01-families.test.ts | Done when: the 6 new R1/R2 tests run and fail
 - [x] 2 (R3, R4): Write tests for the phone and the area | Files: tests/01-families.test.ts | Done when: the 8 new R3/R4 tests run and fail
 - [x] 3 (R5, R6): Write tests for members and income | Files: tests/01-families.test.ts | Done when: the 9 new R5/R6 tests run and fail
-- [ ] 4 (R7, R8): Write tests for the duplicate CNIC and the three statuses | Files: tests/01-families.test.ts | Done when: the 8 new R7/R8 tests run and fail
-- [ ] 5 (R9, R10): Write tests for the masked CNIC and for saving nothing | Files: tests/01-families.test.ts | Done when: R9-a, R10-a and R10-b run and fail
-- [ ] 6 (R1, R2, R3, R4, R10): Build the desk, the family list and the first checks in the spec's order | Files: lib/ration-desk.ts | Done when: R1-a to R4-c and R10-a pass, and no other test turned red
+- [x] 4 (R7, R8): Write tests for the duplicate CNIC and the three statuses | Files: tests/01-families.test.ts | Done when: the 8 new R7/R8 tests run and fail
+- [x] 5 (R9, R10): Write tests for the masked CNIC and for saving nothing | Files: tests/01-families.test.ts | Done when: R9-a, R10-a and R10-b run and fail
+- [x] 6 (R1, R2, R3, R4, R10): Build the desk, the family list and the first checks in the spec's order | Files: lib/ration-desk.ts | Done when: R1-a to R4-c and R10-a pass, and no other test turned red
 - [ ] 7 (R5, R6): Build the members and income checks | Files: lib/ration-desk.ts | Done when: R5-a to R6-d pass
 - [ ] 8 (R7): Build the duplicate CNIC check and keep each family in the desk's own data | Files: lib/ration-desk.ts | Done when: R7-a and R7-b pass, and a second desk made from getData() still holds the family
 - [ ] 9 (R8): Build the status by income per person, compared without rounding | Files: lib/ration-desk.ts | Done when: R8-a to R8-f pass
